@@ -7,11 +7,11 @@
     "url": "https://github.com/hughqlee/image-annotate-mcp",
     "source": "github"
   },
-  "version": "1.0.0",
-  "websiteUrl": "https://image-annotate-mcp.vercel.app",
+  "version": "1.0.1",
+  "websiteUrl": "https://hughqlee.com/mcp/annotate/",
   "icons": [
     {
-      "src": "https://image-annotate-mcp.vercel.app/icon.png",
+      "src": "https://hughqlee.com/mcp/annotate/icon.png",
       "mimeType": "image/png",
       "sizes": [
         "512x512"
@@ -21,7 +21,7 @@
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://image-annotate-mcp.vercel.app/mcp"
+      "url": "https://hughqlee.com/mcp/annotate"
     }
   ]
 }
