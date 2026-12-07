@@ -7,14 +7,14 @@ AI 채팅 앱(Claude, ChatGPT) 안에서 [MCP App](https://github.com/modelconte
 
 ## 설치
 
-계정이나 로그인이 필요 없습니다. 주소: `https://image-annotate-mcp.vercel.app/mcp`
+계정이나 로그인이 필요 없습니다. 주소: `https://hughqlee.com/mcp/annotate`
 
 - **Claude** (웹, 데스크톱, 모바일): 설정 → 커넥터 → **사용자 지정 커넥터 추가** → 이름 `이미지 주석`, URL은 위 주소. 대화에서 **+** → 커넥터에서 켭니다.
 - **ChatGPT**: 설정 → 앱 → 고급 설정에서 **개발자 모드**를 켜고, 위 주소로 앱을 만듭니다. 인증은 **없음**.
-- **Claude Code**: `claude mcp add --transport http image-annotate https://image-annotate-mcp.vercel.app/mcp`
+- **Claude Code**: `claude mcp add --transport http image-annotate https://hughqlee.com/mcp/annotate`
 - **Codex 등 다른 MCP 클라이언트**: 원격(Streamable HTTP) MCP 서버로 추가합니다. 화면은 MCP Apps를 지원하는 앱에서만 보입니다.
 
-안내: [image-annotate-mcp.vercel.app](https://image-annotate-mcp.vercel.app/#ko) · [개인정보처리방침](https://image-annotate-mcp.vercel.app/privacy#ko) · [이용약관](https://image-annotate-mcp.vercel.app/terms#ko) · [English README](README.md)
+안내: [hughqlee.com/mcp/annotate](https://hughqlee.com/mcp/annotate/#ko) · [개인정보처리방침](https://hughqlee.com/mcp/annotate/privacy#ko) · [이용약관](https://hughqlee.com/mcp/annotate/terms#ko) · [English README](README.md)
 
 ## 사용법
 
@@ -37,7 +37,7 @@ AI 채팅 앱(Claude, ChatGPT) 안에서 [MCP App](https://github.com/modelconte
 
 이미지는 이 서버로 올라가지 않습니다. 에이전트가 표시할 수 있도록 앱이 채팅 앱의 AI 모델에 이미지를 공유하며, 그 사본은 채팅 앱 제공자의 방침을 따릅니다.
 에이전트 표시는 숫자(위치, 종류, 색상)로만 서버에 오고 저장되지 않습니다. 서버에는 데이터베이스가 없고 아무것도 보관하지 않습니다.
-전체 방침: [개인정보처리방침](https://image-annotate-mcp.vercel.app/privacy#ko)
+전체 방침: [개인정보처리방침](https://hughqlee.com/mcp/annotate/privacy#ko)
 
 ## 개발
 

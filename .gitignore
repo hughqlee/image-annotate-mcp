@@ -2,4 +2,5 @@ node_modules/
 lib/ui-html.js
 public/
 test/.build/
-.vercel/
+.wrangler/
+.dev.vars
