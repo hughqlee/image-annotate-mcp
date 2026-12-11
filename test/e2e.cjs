@@ -93,12 +93,29 @@ let failures = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m
   ok(big1 && big1.types.join() === "image,text" && big1.bytes > 0 && big1.bytes <= 36000, `model-context image is capped (${big1 && big1.bytes} base64 chars for 2560x1600 noise)`);
   await pg.close();
 
+  // 1e. agent marks sent before any image wait for the image instead of landing on the blank placeholder
+  [pg, fr] = await open();
+  await fr.evaluate(() => { localStorage.removeItem("annot:last"); localStorage.removeItem("annot:lastAt"); });
+  await pg.evaluate(() => bridge.sendToolResult({ content: [], structuredContent: { marks: [{ type: "rect", x: 100, y: 20, w: 80, h: 50 }] } }));
+  await pg.waitForTimeout(200);
+  ok(/will be applied once you add an image/.test(await st(fr)), "marks before an image are kept: " + await st(fr));
+  ok(await fr.evaluate(() => { const d = document.getElementById("cv").getContext("2d").getImageData(0, 0, 480, 240).data; for (let i = 0; i < d.length; i += 4) if (d[i] || d[i + 1] || d[i + 2]) return false; return true; }), "blank placeholder canvas stays untouched");
+  await fr.setInputFiles("#file", img); await fr.waitForFunction(() => /AI mark/.test(document.getElementById("st").textContent));
+  const pxp = await fr.evaluate(() => [...document.getElementById("cv").getContext("2d").getImageData(100, 40, 1, 1).data].slice(0, 3).join(","));
+  ok(pxp === "225,29,29" && /waiting for the image/.test(await st(fr)), "waiting marks are applied once the image arrives (" + await st(fr) + ")");
+  ok(!/Claude/.test(await st(fr)), "status does not name a specific host");
+  await fr.click("#undo"); ok((await st(fr)) === "Undone", "undo updates the status line");
+  await pg.close();
+
   // 2. drag with preview
   [pg, fr] = await open();
   const big = path.join(out, "big.png"); fs.writeFileSync(big, await png(pg, 1600, 900));
   await fr.setInputFiles("#file", big); await fr.waitForFunction(() => /Loaded/.test(document.getElementById("st").textContent));
   await fr.click('[data-tool="mosaic"]');
   ok(!(await fr.isVisible("#color")) && await fr.isVisible("#strength"), "mosaic shows strength, hides colour");
+  { const pos = async () => [(await (await fr.$("#undo")).boundingBox()).x, (await (await fr.$("#export")).boundingBox()).x];
+    const m = await pos(); await fr.click('[data-tool="redact"]'); const r = await pos(); await fr.click('[data-tool="mosaic"]');
+    ok(Math.abs(m[0] - r[0]) < 1 && Math.abs(m[1] - r[1]) < 1, `Undo and Save stay put when the tool changes (${m} vs ${r})`); }
   ok(await fr.getAttribute('[data-tool="mosaic"]', "aria-pressed") === "true", "selected tool is marked");
   const bx = await (await fr.$("#ov")).boundingBox(); const k = bx.width / 1600; const P = (x, y) => [bx.x + x * k, bx.y + y * k];
   await pg.mouse.move(...P(100, 100)); await pg.mouse.down(); await pg.mouse.move(...P(500, 300), { steps: 5 });

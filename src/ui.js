@@ -3,23 +3,25 @@ import { z } from "zod";
 const app = new App({ name: "annotate-proto", version: "0.2.0" });
 const $ = id => document.getElementById(id);
 const cv = $("cv"), ctx = cv.getContext("2d", { willReadFrequently: true });
-let loaded = false, tool = "rect", undo = [], start = null;
+let loaded = false, tool = "rect", undo = [], start = null, pending = [];
 
 // ---------- i18n + theme ----------
 const T = {
   en: { open: "Open image", highlight: "Highlight", rect: "Box", check: "Check", mosaic: "Mosaic", redact: "Redact", undo: "Undo", export: "Save image", exportCopy: "Copy image", fit: "Fit", color: "Colour", strength: "Strength",
         hint: "Paste (Ctrl+V), drop, or open an image", connected: "Ready", loaded: (w, h) => `Loaded ${w}×${h}`,
         selected: n => `${n}: drag to select an area`, applied: (n, w, h) => `${n} applied ${w}×${h}`, tooSmall: "Area too small, cancelled",
-        cancelled: "Drag cancelled", agent: "Applied marks from Claude", agentRestored: "Applied marks from Claude (image restored)",
-        live: "Applied live marks", exported: "Exported",
+        cancelled: "Drag cancelled", agent: n => `Applied ${n} AI mark(s)`, agentRestored: n => `Applied ${n} AI mark(s) (image restored)`,
+        pending: n => `Got ${n} AI mark(s). They will be applied once you add an image`, agentPending: n => `Applied ${n} AI mark(s) that were waiting for the image`,
+        undone: "Undone", nothingToUndo: "Nothing to undo", exported: "Exported",
         useBelow: "Save from the panel below", outTitle: "Your image", outHint: "Use Copy image above. Some apps also let you right-click (or long-press) the image to save it.", outWhy: r => `Direct download unavailable (${r}).`,
         denied: "cancelled or blocked", noDownload: "not supported here", copy: "Copy image", send: "Send to chat", close: "Close",
         copied: "Image copied. Paste it anywhere (Ctrl+V / ⌘V)", copyFailed: "Copy blocked here. Right-click the image below to save it", sent: "Sent to chat", sentText: "Here is my annotated image from the annotator. Please take a look.", resized: (w, h) => `Large image scaled to ${w}×${h}`, failed: m => `Failed: ${m}`, light: "☀ Light", dark: "☾ Dark", langBtn: "한국어" },
   ko: { open: "이미지 열기", highlight: "하이라이트", rect: "네모", check: "체크", mosaic: "모자이크", redact: "가리기", undo: "되돌리기", export: "이미지 저장", exportCopy: "이미지 복사", fit: "맞춤", color: "색상", strength: "강도",
         hint: "이미지를 붙여넣기(Ctrl+V), 드래그하거나 열어 주세요", connected: "준비됨", loaded: (w, h) => `불러옴 ${w}×${h}`,
         selected: n => `${n}: 드래그로 영역 지정`, applied: (n, w, h) => `${n} 적용 ${w}×${h}`, tooSmall: "영역이 너무 작아 취소됨",
-        cancelled: "드래그 취소", agent: "Claude 표시 적용", agentRestored: "Claude 표시 적용 (이미지 복원)",
-        live: "실시간 표시 적용", exported: "내보냄",
+        cancelled: "드래그 취소", agent: n => `AI 표시 ${n}개 적용`, agentRestored: n => `AI 표시 ${n}개 적용 (이미지 복원)`,
+        pending: n => `AI 표시 ${n}개를 받았어요. 이미지를 넣으면 적용됩니다`, agentPending: n => `기다리던 AI 표시 ${n}개 적용`,
+        undone: "되돌림", nothingToUndo: "되돌릴 것이 없음", exported: "내보냄",
         useBelow: "아래 창에서 저장하세요", outTitle: "완성된 이미지", outHint: "위의 '이미지 복사'를 누르세요. 앱에 따라 이미지를 우클릭(모바일은 길게 누르기)해서 저장할 수도 있어요.", outWhy: r => `바로 다운로드할 수 없습니다 (${r}).`,
         denied: "취소되었거나 차단됨", noDownload: "이 앱에서 지원 안 함", copy: "이미지 복사", send: "채팅으로 보내기", close: "닫기",
         copied: "이미지를 복사했어요. 원하는 곳에 붙여넣기(Ctrl+V / ⌘V) 하세요", copyFailed: "여기서는 복사가 막혔어요. 아래 이미지를 우클릭해서 저장하세요", sent: "채팅으로 보냄", sentText: "주석 앱에서 표시한 이미지를 공유했어요. 확인해 주세요.", resized: (w, h) => `큰 이미지를 ${w}×${h}로 줄임`, failed: m => `실패: ${m}`, light: "☀ 라이트", dark: "☾ 다크", langBtn: "English" },
@@ -78,6 +80,7 @@ function loadBlob(blob) {
     cv.width = Math.max(1, Math.round(img.width * f)); cv.height = Math.max(1, Math.round(img.height * f));
     ctx.drawImage(img, 0, 0, cv.width, cv.height); setZoom(null); undo = []; loaded = true; save(); clearOverlay(); render();
     f < 1 ? log("resized", cv.width, cv.height) : log("loaded", cv.width, cv.height);
+    if (pending.length) { const n = applyMarks(pending); pending = []; log("agentPending", n); }
     try { await app.updateModelContext({ content: modelImage("User loaded an image into the annotator.") }); }
     catch (e) { log("failed", e.message); }
   }).catch(e => log("failed", e.message));
@@ -150,7 +153,8 @@ export function applyMark(m) {
   save();
 }
 window.applyMark = applyMark;
-$("undo").onclick = () => { const d = undo.pop(); if (d) { ctx.putImageData(d, 0, 0); save(); } };
+const applyMarks = ms => { const list = ms.slice(0, 200); list.forEach(applyMark); return list.length; };
+$("undo").onclick = () => { const d = undo.pop(); if (!d) return log("nothingToUndo"); ctx.putImageData(d, 0, 0); save(); log("undone"); };
 
 // ---------- drag with live preview (overlay canvas, never baked into the image) ----------
 const ov = $("ov"), octx = ov.getContext("2d");
@@ -188,11 +192,15 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && start) { e
 const MarkZ = z.object({ type: z.enum(["highlight", "rect", "check", "mosaic", "redact"]), x: z.number().finite(), y: z.number().finite(), w: z.number().finite().min(0), h: z.number().finite().min(0),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(), strength: z.number().int().min(1).max(5).optional() });
 app.registerTool("apply_marks_live", { description: "Draw marks on the image currently open in this annotator window (pixel coords).", inputSchema: z.object({ marks: z.array(MarkZ).max(200) }) },
-  async ({ marks }) => { marks.forEach(applyMark); log("live"); return { content: [{ type: "text", text: `applied ${marks.length}` }] }; });
+  async ({ marks }) => {
+    if (!loaded) { pending.push(...marks.slice(0, 200)); log("pending", pending.length); return { content: [{ type: "text", text: `No image is open yet; ${marks.length} mark(s) will be applied when the user adds one.` }] }; }
+    const n = applyMarks(marks); log("agent", n); return { content: [{ type: "text", text: `applied ${n}` }] }; });
 let restored = null;
+// Marks that arrive before any image wait for one; drawing them on the blank placeholder canvas would be lost.
 app.ontoolresult = async p => { const marks = p.structuredContent?.marks || []; if (!marks.length) return;
   if (!loaded && restored === null) { restored = await restore(); loaded = restored; render(); }
-  for (const m of marks.slice(0, 200)) applyMark(m); log(restored ? "agentRestored" : "agent"); };
+  if (!loaded) { pending = marks.slice(0, 200); log("pending", pending.length); return; }
+  const n = applyMarks(marks); log(restored ? "agentRestored" : "agent", n); };
 // ---------- zoom (view only; never changes the image) ----------
 // zoom = null means "fit to width"; otherwise screen px per image px
 let zoom = null;
